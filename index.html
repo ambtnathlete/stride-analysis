@@ -369,10 +369,11 @@ a{color:var(--ink)}
 
 <script>
 {
-/* ===== SETTINGS: edit these two lines ===== */
+/* ===== SETTINGS: edit these lines ===== */
 const CONFIG = {
   applyUrl: "https://ambtnathlete.com/start-page?utm_source=strideanalysis",
-  sheetUrl: ""    // paste your Google Apps Script web app URL here
+  sheetUrl: "",    // paste your Google Apps Script web app URL here
+  webhookUrl: "https://services.leadconnectorhq.com/hooks/vXgLAo94JxT7084XmuBS/webhook-trigger/d68b191c-42d4-48a2-8b15-880cc2904cba"
 };
 
 const $ = s => document.querySelector(s);
@@ -504,13 +505,28 @@ function startRest(){
   restT = setInterval(() => { left--; $("#rest").textContent = left > 0 ? `Rest: ${left}s` : "Go. Start the other leg."; if (left <= 0) clearInterval(restT); }, 1000);
 }
 
-/* ---------- send to sheet ---------- */
+/* ---------- send to sheet / webhook ---------- */
+const sentLeadEmails = new Set();
 function send(kind){
-  if (!CONFIG.sheetUrl) return;
   const a = ankle(), h = hold();
-  const row = {kind, name:S.name, email:S.email, unit:S.unit, ankleL:S.al, ankleR:S.ar, skater:S.sk, holdL:S.hl, holdR:S.hr,
+  const row = {kind, name:S.name, email:S.email, first_name:S.name, unit:S.unit, ankleL:S.al, ankleR:S.ar, skater:S.sk, holdL:S.hl, holdR:S.hr,
     slot1:a ? EX[a.code].n : "", slot2:S.sk ? EX[S.sk].n : "", slot3:h ? EX[h.code].n : "", page:location.href};
+  if (kind === "lead") sendLead(row);
+  if (!CONFIG.sheetUrl) return;
   try { fetch(CONFIG.sheetUrl, {method:"POST", mode:"no-cors", headers:{"Content-Type":"text/plain"}, body:JSON.stringify(row)}).catch(() => {}); } catch(e) {}
+}
+function sendLead(row){
+  const emailKey = String(row.email || "").trim().toLowerCase();
+  if (!CONFIG.webhookUrl || !emailKey || sentLeadEmails.has(emailKey)) return;
+  sentLeadEmails.add(emailKey);
+  try {
+    fetch(CONFIG.webhookUrl, {
+      method: "POST",
+      headers: {"Content-Type": "application/json"},
+      body: JSON.stringify(row),
+      keepalive: true
+    }).catch(() => {});
+  } catch(e) {}
 }
 
 /* ---------- results ---------- */
